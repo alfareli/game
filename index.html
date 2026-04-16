@@ -1,0 +1,759 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; image-rendering: pixelated; }
+
+  body {
+    font-family: 'Press Start 2P', monospace;
+    background: #ffe0ec;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bg-hearts {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+
+  .floating-heart {
+    position: absolute;
+    font-size: 18px;
+    animation: floatUp linear infinite;
+    opacity: 0;
+    color: #ff6b9d;
+    text-shadow: 0 0 6px #ffb3d0;
+  }
+
+  @keyframes floatUp {
+    0% { transform: translateY(100vh) scale(0.5) rotate(-10deg); opacity: 0; }
+    10% { opacity: 0.7; }
+    90% { opacity: 0.4; }
+    100% { transform: translateY(-80px) scale(1.2) rotate(10deg); opacity: 0; }
+  }
+
+  .game-wrapper {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 480px;
+    padding: 16px;
+  }
+
+  .screen {
+    display: none;
+    animation: fadeIn 0.6s ease;
+    background: #fff0f5;
+    border: 4px solid #ff6b9d;
+    border-radius: 0;
+    box-shadow: 8px 8px 0 #ff6b9d, inset 0 0 0 2px #ffb3d0;
+    padding: 28px 24px;
+    text-align: center;
+    position: relative;
+    min-height: 340px;
+  }
+
+  .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.95) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .pixel-title {
+    font-size: 13px;
+    color: #d63384;
+    line-height: 1.8;
+    margin-bottom: 20px;
+    text-shadow: 2px 2px 0 #ffb3d0;
+  }
+
+  .pixel-text {
+    font-size: 9px;
+    color: #c2185b;
+    line-height: 2.2;
+    margin-bottom: 20px;
+  }
+
+  .pixel-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    background: #ff6b9d;
+    color: white;
+    border: none;
+    border-bottom: 4px solid #c2185b;
+    border-right: 4px solid #c2185b;
+    padding: 10px 16px;
+    cursor: pointer;
+    margin: 5px;
+    transition: transform 0.08s, border 0.08s;
+    text-transform: uppercase;
+    display: block;
+    width: 100%;
+    max-width: 280px;
+  }
+
+  .pixel-btn:hover { background: #ff4081; transform: translateY(-2px); }
+  .pixel-btn:active { transform: translateY(2px); border-bottom: 1px solid #c2185b; border-right: 1px solid #c2185b; }
+
+  .pixel-btn.answer { background: #fff0f5; color: #d63384; border-color: #ff6b9d; font-size: 7px; }
+  .pixel-btn.answer:hover { background: #ffd6e7; }
+  .pixel-btn.correct { background: #4caf50; border-color: #2e7d32; color: white; }
+  .pixel-btn.wrong { background: #e91e63; border-color: #880e4f; color: white; animation: shake 0.3s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+  .feedback-box {
+    background: #ffe0ec;
+    border: 3px solid #ff6b9d;
+    padding: 12px;
+    margin: 12px 0;
+    font-size: 8px;
+    color: #c2185b;
+    line-height: 2;
+    display: none;
+  }
+
+  .pixel-sprite {
+    margin: 12px auto;
+    image-rendering: pixelated;
+    display: block;
+  }
+
+  .hearts-rain { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; display: none; }
+  .hearts-rain.active { display: block; }
+  .falling-heart { position: absolute; font-size: 24px; animation: fallHeart 3s ease-in infinite; color: #ff6b9d; }
+  @keyframes fallHeart { 0%{transform:translateY(-50px) rotate(-20deg); opacity:1;} 100%{transform:translateY(110vh) rotate(20deg); opacity:0;} }
+
+  .progress-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    justify-content: center;
+  }
+
+  .progress-dot {
+    width: 12px; height: 12px;
+    background: #ffb3d0;
+    border: 2px solid #ff6b9d;
+    display: inline-block;
+  }
+  .progress-dot.done { background: #ff6b9d; }
+
+  .mute-btn {
+    position: fixed;
+    top: 12px; right: 12px;
+    z-index: 100;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    background: #ff6b9d;
+    color: white;
+    border: 2px solid #c2185b;
+    padding: 6px 8px;
+    cursor: pointer;
+    display: none;
+  }
+
+  .final-message {
+    font-size: 8px;
+    color: #c2185b;
+    line-height: 2.8;
+    text-align: center;
+  }
+
+  .heart-blink { animation: heartPulse 0.8s infinite; display: inline-block; }
+  @keyframes heartPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.3);} }
+
+  .pixel-divider {
+    width: 100%; height: 3px;
+    background: repeating-linear-gradient(90deg, #ff6b9d 0 8px, transparent 8px 16px);
+    margin: 14px 0;
+  }
+
+  canvas.sprite-canvas { image-rendering: pixelated; }
+
+  @media (max-width: 480px) {
+    .pixel-title { font-size: 10px; }
+    .pixel-text { font-size: 7.5px; }
+    .screen { padding: 20px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-hearts" id="bgHearts"></div>
+<div class="hearts-rain" id="heartsRain"></div>
+
+<button class="mute-btn" id="muteBtn" onclick="toggleMute()">🔊 ON</button>
+
+<div class="game-wrapper">
+
+  <!-- START SCREEN -->
+  <div class="screen active" id="screen-start">
+    <div style="margin-bottom:16px;">
+      <canvas id="spriteStart" class="sprite-canvas" width="64" height="64" style="width:96px;height:96px;"></canvas>
+    </div>
+    <div class="pixel-title">
+      Halo sayangg <span class="heart-blink">💗</span><br><br>
+      Udah siap belum buat<br>main game kecil<br>dari aku?
+    </div>
+    <div class="pixel-divider"></div>
+    <button class="pixel-btn" onclick="startGame()">[ Mulai Game ]</button>
+    <div style="font-size:6px;color:#ffb3d0;margin-top:10px;">made with 💗 for nasya</div>
+  </div>
+
+  <!-- PUZZLE 1 -->
+  <div class="screen" id="screen-p1">
+    <div class="progress-bar">
+      <span class="progress-dot" id="dot1"></span>
+      <span class="progress-dot" id="dot2"></span>
+      <span class="progress-dot" id="dot3"></span>
+    </div>
+    <canvas id="sprite1" class="sprite-canvas pixel-sprite" width="64" height="64" style="width:72px;height:72px;"></canvas>
+    <div class="pixel-text">
+      Pertanyaan pertama...<br><br>
+      Kita pertama kali<br>ketemu dimana ya? 🤔
+    </div>
+    <div class="pixel-divider"></div>
+    <div id="btns1">
+      <button class="pixel-btn answer" onclick="answer(1,'A')">A. Di ruangan 1802</button>
+      <button class="pixel-btn answer" onclick="answer(1,'B')">B. Cafet</button>
+      <button class="pixel-btn answer" onclick="answer(1,'C')">C. B3</button>
+      <button class="pixel-btn answer" onclick="answer(1,'D')">D. Auditorium</button>
+    </div>
+    <div class="feedback-box" id="fb1"></div>
+    <button class="pixel-btn" id="next1" onclick="goTo('screen-p2',2)" style="display:none;margin-top:8px;">[ lanjut → ]</button>
+  </div>
+
+  <!-- PUZZLE 2 -->
+  <div class="screen" id="screen-p2">
+    <div class="progress-bar">
+      <span class="progress-dot done"></span>
+      <span class="progress-dot" id="dot2b"></span>
+      <span class="progress-dot" id="dot3b"></span>
+    </div>
+    <canvas id="sprite2" class="sprite-canvas pixel-sprite" width="64" height="64" style="width:72px;height:72px;"></canvas>
+    <div class="pixel-text">
+      Kalau kita janjian...<br><br>
+      siapa yang biasanya<br>telat? 😏
+    </div>
+    <div class="pixel-divider"></div>
+    <div id="btns2">
+      <button class="pixel-btn answer" onclick="answer(2,'A')">A. Kamu</button>
+      <button class="pixel-btn answer" onclick="answer(2,'B')">B. Aku</button>
+      <button class="pixel-btn answer" onclick="answer(2,'C')">C. Dua duanya</button>
+    </div>
+    <div class="feedback-box" id="fb2"></div>
+    <button class="pixel-btn" id="next2" onclick="goTo('screen-p3',3)" style="display:none;margin-top:8px;">[ lanjut → ]</button>
+  </div>
+
+  <!-- PUZZLE 3 -->
+  <div class="screen" id="screen-p3">
+    <div class="progress-bar">
+      <span class="progress-dot done"></span>
+      <span class="progress-dot done"></span>
+      <span class="progress-dot" id="dot3c"></span>
+    </div>
+    <canvas id="sprite3" class="sprite-canvas pixel-sprite" width="64" height="64" style="width:72px;height:72px;"></canvas>
+    <div class="pixel-text">
+      Aku nembak kamu<br>dimana hayooo? 💌
+    </div>
+    <div class="pixel-divider"></div>
+    <div id="btns3">
+      <button class="pixel-btn answer" onclick="answer(3,'A')">A. Di motor</button>
+      <button class="pixel-btn answer" onclick="answer(3,'B')">B. Di mall</button>
+      <button class="pixel-btn answer" onclick="answer(3,'C')">C. Di kampus</button>
+    </div>
+    <div class="feedback-box" id="fb3"></div>
+    <button class="pixel-btn" id="next3" onclick="goTo('screen-win',4)" style="display:none;margin-top:8px;">[ lanjut → ]</button>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div class="screen" id="screen-win">
+    <canvas id="spriteWin" class="sprite-canvas pixel-sprite" width="64" height="64" style="width:96px;height:96px;"></canvas>
+    <div class="pixel-title" style="font-size:11px;">
+      SELAMATTT <span class="heart-blink">💗</span>
+    </div>
+    <div class="pixel-text">
+      Kamu berhasil<br>menyelesaikan<br>game ini!
+    </div>
+    <div style="font-size:20px;letter-spacing:4px;margin:12px 0;">💗 💗 💗</div>
+    <div class="pixel-divider"></div>
+    <button class="pixel-btn" onclick="goTo('screen-final',5)">[ Lanjut → ]</button>
+  </div>
+
+  <!-- FINAL SCREEN -->
+  <div class="screen" id="screen-final" style="min-height:400px;">
+    <canvas id="spriteFinal" class="sprite-canvas pixel-sprite" width="64" height="64" style="width:80px;height:80px;"></canvas>
+    <div class="pixel-divider"></div>
+    <div class="final-message" id="finalMsg"></div>
+    <div class="pixel-divider"></div>
+    <button class="pixel-btn" onclick="restartGame()" style="margin-top:12px;font-size:7px;">[ main lagi ↺ ]</button>
+  </div>
+
+</div>
+
+<script>
+const COLORS = {
+  skin: '#e8b89a',
+  skinD: '#c98a6a',
+  hair: '#1a1a1a',
+  hairH: '#333333',
+  shirt: '#2d3748',
+  pink: '#ff6b9d',
+  white: '#fff',
+  gray: '#888',
+  red: '#e53e3e',
+  yellow: '#f6e05e',
+  blue: '#63b3ed',
+  green: '#68d391',
+  tongue: '#f687b3',
+  acc1: '#ff6b9d',
+  acc2: '#f6e05e',
+  acc3: '#a0aec0',
+};
+
+function px(ctx, x, y, w, h, c) {
+  ctx.fillStyle = c;
+  ctx.fillRect(x*4, y*4, (w||1)*4, (h||1)*4);
+}
+
+function drawCharacter(canvasId, frame=0, expression='normal') {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 64, 64);
+
+  const C = COLORS;
+  const p = (x,y,w,h,c) => px(ctx,x,y,w,h,c);
+
+  // Body / shirt (dark navy)
+  p(3,9,10,7,C.shirt);
+
+  // Neck
+  p(7,8,2,2,C.skin);
+
+  // Head (skin)
+  p(4,2,8,7,C.skin);
+  p(3,3,1,5,C.skin);
+  p(12,3,1,5,C.skin);
+
+  // Hair - dark, slightly wavy
+  p(3,1,10,2,C.hair);
+  p(3,3,2,3,C.hair);  // left side
+  p(11,3,2,3,C.hair); // right side
+  p(4,1,8,1,C.hairH);
+
+  // Hair accessory: fluffy gray ball (boneka tikus)
+  // Gray fluffy body
+  p(9,0,4,3,C.acc3);
+  p(8,1,1,2,C.acc3);
+  p(13,1,1,2,C.acc3);
+  // Tiny ears of the plushie
+  p(9,0,1,1,'#bbb');
+  p(12,0,1,1,'#bbb');
+  // Flower hair clip (red + yellow)
+  p(10,0,2,1,C.red);
+  p(11,0,1,1,C.yellow);
+
+  // Eyes - based on photo expression
+  if (expression === 'silly') {
+    // Cross eyes / silly look (like the photo!)
+    // Left eye looking right
+    p(5,5,2,1,C.hair);
+    p(6,5,1,1,'#222');
+    // Right eye looking left
+    p(9,5,2,1,C.hair);
+    p(9,5,1,1,'#222');
+  } else if (expression === 'happy') {
+    // Happy curved eyes
+    p(5,5,2,1,C.hair);
+    p(9,5,2,1,C.hair);
+    p(5,6,1,1,C.hair);
+    p(10,6,1,1,C.hair);
+  } else {
+    // Normal eyes
+    p(5,5,2,2,C.hair);
+    p(9,5,2,2,C.hair);
+    // eye shine
+    p(5,5,1,1,'#fff');
+    p(9,5,1,1,'#fff');
+  }
+
+  // Nose
+  p(7,7,2,1,C.skinD);
+
+  // Mouth
+  if (expression === 'silly') {
+    // Tongue out! (like the photo!)
+    p(6,8,4,1,C.hair); // mouth line
+    p(7,8,2,2,C.tongue); // tongue
+  } else if (expression === 'happy') {
+    p(6,8,4,1,C.hair);
+    p(6,8,1,1,C.skin);
+    p(9,8,1,1,C.skin);
+  } else {
+    p(6,8,4,1,C.hair);
+  }
+
+  // Idle animation: slight bob
+  const bobOffsets = [0, 0, 1, 1, 0, 0];
+  const bob = bobOffsets[frame % bobOffsets.length] || 0;
+
+  // Arms
+  if (frame % 4 < 2) {
+    p(1,10,2,4,C.shirt); // left arm down
+    p(13,10,2,4,C.shirt); // right arm down
+    p(1,14,2,1,C.skin);
+    p(13,14,2,1,C.skin);
+  } else {
+    p(1,11,2,4,C.shirt); // arms slightly up
+    p(13,11,2,4,C.shirt);
+    p(1,15,2,1,C.skin);
+    p(13,15,2,1,C.skin);
+  }
+
+  // Legs
+  p(5,16,2,3,'#718096');
+  p(9,16,2,3,'#718096');
+  p(4,16,1,2,'#718096');
+  p(11,16,1,2,'#718096');
+  // Shoes
+  p(4,19,3,1,'#2d3748');
+  p(9,19,3,1,'#2d3748');
+
+  // Hearts floating next to character (final screen extra)
+  if (expression === 'love') {
+    ctx.fillStyle = C.pink;
+    ctx.font = '8px serif';
+    ctx.fillText('♥', 0, 10);
+    ctx.fillText('♥', 52, 20);
+  }
+}
+
+let frame = 0;
+let animInterval = null;
+let currentExpression = 'normal';
+
+const spriteMap = {
+  'screen-start': {id:'spriteStart', expr:'silly'},
+  'screen-p1': {id:'sprite1', expr:'normal'},
+  'screen-p2': {id:'sprite2', expr:'happy'},
+  'screen-p3': {id:'sprite3', expr:'normal'},
+  'screen-win': {id:'spriteWin', expr:'happy'},
+  'screen-final': {id:'spriteFinal', expr:'love'},
+};
+
+function animateSprite(screenId) {
+  if (animInterval) clearInterval(animInterval);
+  const s = spriteMap[screenId];
+  if (!s) return;
+  frame = 0;
+  drawCharacter(s.id, 0, s.expr);
+  animInterval = setInterval(() => {
+    frame++;
+    drawCharacter(s.id, frame, s.expr);
+  }, 300);
+}
+
+// Audio engine
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let masterGain = audioCtx.createGain();
+masterGain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+masterGain.connect(audioCtx.destination);
+let isMuted = false;
+let musicNodes = [];
+
+function stopMusic() {
+  musicNodes.forEach(n => { try { n.stop(); } catch(e){} });
+  musicNodes = [];
+}
+
+function playLofiMusic(emotional = false) {
+  stopMusic();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+
+  // Chord progression: C - Am - F - G (lofi style)
+  const chords = emotional
+    ? [[261.63, 329.63, 392.00], [220.00, 261.63, 329.63], [174.61, 220.00, 261.63], [196.00, 246.94, 293.66]]
+    : [[261.63, 329.63, 392.00], [220.00, 277.18, 329.63], [174.61, 220.00, 261.63], [196.00, 246.94, 329.63]];
+
+  const beatLen = emotional ? 2.0 : 1.5;
+  const totalBeats = 16;
+
+  for (let beat = 0; beat < totalBeats; beat++) {
+    const chord = chords[beat % chords.length];
+    const t = now + beat * beatLen;
+
+    chord.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = emotional ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq * (i === 0 ? 0.5 : 1), t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.12 / chord.length, t + 0.05);
+      g.gain.linearRampToValueAtTime(0.06 / chord.length, t + beatLen * 0.8);
+      g.gain.linearRampToValueAtTime(0, t + beatLen);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + beatLen + 0.1);
+      musicNodes.push(osc);
+    });
+
+    // Lo-fi melody
+    if (beat % 2 === 0) {
+      const melNotes = emotional
+        ? [523.25, 493.88, 440.00, 392.00, 349.23, 392.00, 440.00, 493.88]
+        : [523.25, 587.33, 659.25, 698.46, 783.99, 698.46, 659.25, 587.33];
+      const melFreq = melNotes[(beat / 2) % melNotes.length];
+      const mosc = audioCtx.createOscillator();
+      const mg = audioCtx.createGain();
+      mosc.type = 'sine';
+      mosc.frequency.setValueAtTime(melFreq, t);
+      mg.gain.setValueAtTime(0, t);
+      mg.gain.linearRampToValueAtTime(0.18, t + 0.04);
+      mg.gain.linearRampToValueAtTime(0.08, t + beatLen * 0.6);
+      mg.gain.linearRampToValueAtTime(0, t + beatLen * 0.95);
+      mosc.connect(mg);
+      mg.connect(masterGain);
+      mosc.start(t);
+      mosc.stop(t + beatLen + 0.1);
+      musicNodes.push(mosc);
+    }
+
+    // Soft vinyl crackle noise
+    if (beat % 4 === 0) {
+      const bufLen = audioCtx.sampleRate * 0.05;
+      const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * 0.03;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.04, t);
+      ng.gain.linearRampToValueAtTime(0, t + 0.05);
+      src.connect(ng);
+      ng.connect(masterGain);
+      src.start(t);
+      musicNodes.push(src);
+    }
+  }
+
+  // Loop
+  setTimeout(() => { if (!isMuted) playLofiMusic(emotional); }, totalBeats * beatLen * 1000 - 200);
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  masterGain.gain.setValueAtTime(isMuted ? 0 : 0.3, audioCtx.currentTime);
+  document.getElementById('muteBtn').textContent = isMuted ? '🔇 OFF' : '🔊 ON';
+}
+
+function playClick() {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+  osc.type = 'square';
+  g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.08);
+  osc.connect(g);
+  g.connect(masterGain);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.09);
+}
+
+function playCorrect() {
+  const notes = [523.25, 659.25, 783.99];
+  notes.forEach((f, i) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.frequency.setValueAtTime(f, audioCtx.currentTime + i * 0.1);
+    osc.type = 'sine';
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime + i * 0.1);
+    g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + i * 0.1 + 0.25);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(audioCtx.currentTime + i * 0.1);
+    osc.stop(audioCtx.currentTime + i * 0.1 + 0.3);
+  });
+}
+
+// Floating background hearts
+function initBgHearts() {
+  const container = document.getElementById('bgHearts');
+  container.innerHTML = '';
+  for (let i = 0; i < 18; i++) {
+    const h = document.createElement('div');
+    h.className = 'floating-heart';
+    h.textContent = ['💗','💖','💕','♥'][Math.floor(Math.random()*4)];
+    h.style.left = Math.random() * 100 + '%';
+    h.style.animationDuration = (6 + Math.random() * 10) + 's';
+    h.style.animationDelay = (Math.random() * 10) + 's';
+    h.style.fontSize = (10 + Math.random() * 16) + 'px';
+    container.appendChild(h);
+  }
+}
+
+function startHeartsRain() {
+  const rain = document.getElementById('heartsRain');
+  rain.innerHTML = '';
+  rain.classList.add('active');
+  for (let i = 0; i < 20; i++) {
+    const h = document.createElement('div');
+    h.className = 'falling-heart';
+    h.textContent = ['💗','💖','💕','✨'][Math.floor(Math.random()*4)];
+    h.style.left = Math.random() * 100 + '%';
+    h.style.animationDelay = (Math.random() * 3) + 's';
+    h.style.animationDuration = (2 + Math.random() * 2) + 's';
+    rain.appendChild(h);
+  }
+}
+
+const answers = { 1: 'A', 2: 'all', 3: 'A' };
+const feedbackCorrect = ['iyaa kamu benerr 💗', 'iyaa kamu benerr 😆', 'iyaa kamu benerr 💗'];
+const feedbackWrong = ['hmmm kayaknya kamu lupa deh 😜', '', 'hehe bukan disituuu 😜'];
+
+function answer(puzzle, choice) {
+  playClick();
+  const fb = document.getElementById('fb' + puzzle);
+  const next = document.getElementById('next' + puzzle);
+  const btns = document.getElementById('btns' + puzzle);
+  const correct = answers[puzzle] === 'all' || choice === answers[puzzle];
+
+  fb.style.display = 'block';
+  if (correct) {
+    fb.textContent = feedbackCorrect[puzzle - 1];
+    fb.style.background = '#d4edda';
+    fb.style.borderColor = '#4caf50';
+    fb.style.color = '#2e7d32';
+    playCorrect();
+  } else {
+    fb.textContent = feedbackWrong[puzzle - 1];
+    fb.style.background = '#fce4ec';
+    fb.style.borderColor = '#e91e63';
+    fb.style.color = '#880e4f';
+  }
+
+  Array.from(btns.children).forEach(btn => btn.disabled = true);
+
+  if (correct) {
+    next.style.display = 'block';
+    const dot = document.getElementById(['dot1','dot2b','dot3c'][puzzle-1]);
+    if (dot) dot.classList.add('done');
+  } else {
+    setTimeout(() => {
+      fb.style.display = 'none';
+      Array.from(btns.children).forEach(btn => btn.disabled = false);
+    }, 1800);
+  }
+}
+
+function goTo(screenId, step) {
+  playClick();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  animateSprite(screenId);
+
+  if (screenId === 'screen-final') {
+    stopMusic();
+    setTimeout(() => playLofiMusic(true), 500);
+    startHeartsRain();
+    typeMessage();
+  }
+  if (screenId === 'screen-win') {
+    startHeartsRain();
+  }
+}
+
+function typeMessage() {
+  const lines = [
+    'hallo nasyaaa sayangnya akuuu',
+    '',
+    'makasii ya udah bertahan',
+    'sampe sekarang 💗',
+    '',
+    'aku bener bener bahagia',
+    'dan bersyukur bisa ketemu',
+    'kamuu sampe detik ini',
+    '',
+    'bahkan ada beberapa dariku',
+    'yang berubah jadi lebih baik',
+    'dari sebelumnya',
+    '',
+    'makasii sayanggg 💗'
+  ];
+
+  const el = document.getElementById('finalMsg');
+  el.innerHTML = '';
+  let lineIdx = 0;
+
+  function nextLine() {
+    if (lineIdx >= lines.length) return;
+    const div = document.createElement('div');
+    div.style.minHeight = '1.5em';
+    el.appendChild(div);
+    if (!lines[lineIdx]) {
+      lineIdx++;
+      setTimeout(nextLine, 200);
+      return;
+    }
+    let charIdx = 0;
+    const txt = lines[lineIdx];
+    const iv = setInterval(() => {
+      div.textContent += txt[charIdx];
+      charIdx++;
+      if (charIdx >= txt.length) {
+        clearInterval(iv);
+        lineIdx++;
+        setTimeout(nextLine, 400);
+      }
+    }, 60);
+  }
+
+  nextLine();
+}
+
+function startGame() {
+  playClick();
+  audioCtx.resume().then(() => {
+    playLofiMusic(false);
+  });
+  document.getElementById('muteBtn').style.display = 'block';
+  goTo('screen-p1', 1);
+}
+
+function restartGame() {
+  playClick();
+  stopMusic();
+  document.getElementById('heartsRain').classList.remove('active');
+  document.getElementById('muteBtn').style.display = 'none';
+  document.querySelectorAll('.feedback-box').forEach(f => f.style.display = 'none');
+  document.querySelectorAll('.pixel-btn[id^="next"]').forEach(b => b.style.display = 'none');
+  document.querySelectorAll('.pixel-btn.answer').forEach(b => b.disabled = false);
+  ['dot2b','dot3c'].forEach(id => {
+    const d = document.getElementById(id);
+    if (d) d.classList.remove('done');
+  });
+  goTo('screen-start', 0);
+}
+
+// Init
+initBgHearts();
+animateSprite('screen-start');
+</script>
+</body>
+</html>
